@@ -41,3 +41,34 @@ app/src/main/java/pt/ulusofona/seen/
 │   ├── theme/     # Color palette, typography, and theme setup
 │   └── Screens.kt # Core navigation screens
 └── MainActivity.kt
+```
+
+## Getting Started
+
+### Prerequisites
+- **Android Studio** (Ladybug or newer recommended)
+- **JDK 11** or higher
+- An **OMDb API Key** (free at [omdbapi.com](https://www.omdbapi.com/apikey.aspx))
+- A **Firebase** project configured for Android (`google-services.json`)
+
+### Installation
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/ahmedbahaapt/Seen.git
+   ```
+2. Open the project in **Android Studio**.
+3. Place your `google-services.json` file inside the `app/` directory.
+4. Configure your OMDb API key in the network configuration.
+5. Sync Gradle and run the application on an emulator or physical Android device.
+
+## Development Roadmap
+
+- [x] Project architecture & package setup
+- [x] Base navigation & Bottom Navigation Bar (4 core screens)
+- [ ] OMDb API integration (Search & Title Details)
+- [ ] Dark theme & custom UI styling
+- [ ] Firebase Authentication & Firestore Watchlist sync
+- [ ] Viewing statistics & Profile dashboard
+
+
