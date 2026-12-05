@@ -1,3 +1,11 @@
+/*
+ * Projeto: Seen
+ * Unidade Curricular: Programação para Dispositivos Móveis
+ * Autores:
+ * - José Pedro Moreira - a22406337
+ * - Ahmed Al-Majmaie - a22407520
+ * Universidade Lusófona - Engenharia Informática
+ */
 package pt.ulusofona.seen.ui
 
 import androidx.compose.runtime.Composable

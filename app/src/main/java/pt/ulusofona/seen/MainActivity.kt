@@ -1,3 +1,11 @@
+/*
+ * Projeto: Seen
+ * Unidade Curricular: Programação para Dispositivos Móveis
+ * Autores:
+ * - José Pedro Moreira - a22406337
+ * - Ahmed Al-Majmaie - a22407520
+ * Universidade Lusófona - Engenharia Informática
+ */
 package pt.ulusofona.seen
 
 import android.graphics.Color
@@ -43,12 +51,18 @@ import pt.ulusofona.seen.ui.theme.SeenTextPrimary
 import pt.ulusofona.seen.ui.theme.SeenTextSecondary
 import pt.ulusofona.seen.ui.theme.SeenTheme
 
+/**
+ * Representa um separador da barra de navegação inferior.
+ */
 data class BottomNavItem(
     val route: String,
     val label: String,
     val icon: ImageVector
 )
 
+/**
+ * Atividade principal da aplicação Seen.
+ */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,6 +78,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Composable raiz que configura o Scaffold, a barra de navegação inferior e as rotas da aplicação.
+ */
 @Composable
 fun SeenApp() {
     val navController = rememberNavController()

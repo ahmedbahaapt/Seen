@@ -1,3 +1,11 @@
+/*
+ * Projeto: Seen
+ * Unidade Curricular: Programação para Dispositivos Móveis
+ * Autores:
+ * - José Pedro Moreira - a22406337
+ * - Ahmed Al-Majmaie - a22407520
+ * Universidade Lusófona - Engenharia Informática
+ */
 package pt.ulusofona.seen
 
 import org.junit.Test
@@ -5,9 +13,7 @@ import org.junit.Test
 import org.junit.Assert.*
 
 /**
- * Example local unit test, which will execute on the development machine (host).
- *
- * See [testing documentation](http://d.android.com/tools/testing).
+ * Teste unitário local de exemplo (executado na máquina de desenvolvimento).
  */
 class ExampleUnitTest {
     @Test
