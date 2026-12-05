@@ -1,7 +1,9 @@
 package pt.ulusofona.seen
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.padding
@@ -13,20 +15,32 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import pt.ulusofona.seen.data.DemoData
 import pt.ulusofona.seen.ui.HomeScreen
 import pt.ulusofona.seen.ui.ProfileScreen
 import pt.ulusofona.seen.ui.SearchScreen
 import pt.ulusofona.seen.ui.WatchlistScreen
+import pt.ulusofona.seen.ui.screens.AuthScreen
+import pt.ulusofona.seen.ui.theme.SeenBackground
+import pt.ulusofona.seen.ui.theme.SeenNavBarBackground
+import pt.ulusofona.seen.ui.theme.SeenPrimary
+import pt.ulusofona.seen.ui.theme.SeenTextPrimary
+import pt.ulusofona.seen.ui.theme.SeenTextSecondary
 import pt.ulusofona.seen.ui.theme.SeenTheme
 
 data class BottomNavItem(
@@ -38,7 +52,10 @@ data class BottomNavItem(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
         setContent {
             SeenTheme {
                 SeenApp()
@@ -50,47 +67,105 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun SeenApp() {
     val navController = rememberNavController()
+    // Estado temporário em memória apenas para demonstração (sem persistência)
+    var currentUser by remember { mutableStateOf(DemoData.defaultUser) }
+
     val items = listOf(
         BottomNavItem("inicio", "Início", Icons.Default.Home),
         BottomNavItem("pesquisa", "Pesquisa", Icons.Default.Search),
         BottomNavItem("lista", "Lista", Icons.AutoMirrored.Filled.List),
         BottomNavItem("perfil", "Perfil", Icons.Default.Person)
     )
+    val bottomRoutes = items.map { it.route }.toSet()
+
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
 
     Scaffold(
+        containerColor = SeenBackground,
         bottomBar = {
-            NavigationBar {
-                val navBackStackEntry by navController.currentBackStackEntryAsState()
-                val currentRoute = navBackStackEntry?.destination?.route
-
-                items.forEach { item ->
-                    NavigationBarItem(
-                        selected = currentRoute == item.route,
-                        onClick = {
-                            navController.navigate(item.route) {
-                                popUpTo(navController.graph.startDestinationId) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(item.icon, contentDescription = item.label) },
-                        label = { Text(item.label) }
-                    )
+            // A barra inferior só aparece após entrar na aplicação principal
+            if (currentRoute in bottomRoutes) {
+                NavigationBar(
+                    containerColor = SeenNavBarBackground
+                ) {
+                    items.forEach { item ->
+                        NavigationBarItem(
+                            selected = currentRoute == item.route,
+                            onClick = { navigateToMainTab(navController, item.route) },
+                            icon = { Icon(item.icon, contentDescription = item.label) },
+                            label = { Text(item.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = SeenTextPrimary,
+                                selectedTextColor = SeenTextPrimary,
+                                indicatorColor = SeenPrimary,
+                                unselectedIconColor = SeenTextSecondary,
+                                unselectedTextColor = SeenTextSecondary
+                            )
+                        )
+                    }
                 }
             }
         }
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = "inicio",
+            startDestination = "auth",
             modifier = Modifier.padding(innerPadding)
         ) {
-            composable("inicio") { HomeScreen() }
-            composable("pesquisa") { SearchScreen() }
-            composable("lista") { WatchlistScreen() }
-            composable("perfil") { ProfileScreen() }
+            composable("auth") {
+                AuthScreen(
+                    onEnterApp = { user ->
+                        currentUser = user
+                        navController.navigate("inicio") {
+                            popUpTo("auth") { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+            composable("inicio") {
+                HomeScreen(
+                    user = currentUser,
+                    onNavigateToProfile = { navigateToMainTab(navController, "perfil") },
+                    onNavigateToList = { navigateToMainTab(navController, "lista") }
+                )
+            }
+            composable("pesquisa") {
+                SearchScreen(
+                    onNavigateToProfile = { navigateToMainTab(navController, "perfil") }
+                )
+            }
+            composable("lista") {
+                WatchlistScreen(
+                    onNavigateToProfile = { navigateToMainTab(navController, "perfil") }
+                )
+            }
+            composable("perfil") {
+                ProfileScreen(
+                    user = currentUser,
+                    onLogout = {
+                        currentUser = DemoData.defaultUser
+                        navController.navigate("auth") {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
         }
+    }
+}
+
+/**
+ * Navega entre os separadores principais preservando o estado de cada ecrã.
+ */
+private fun navigateToMainTab(navController: NavHostController, route: String) {
+    navController.navigate(route) {
+        popUpTo("inicio") {
+            saveState = true
+        }
+        launchSingleTop = true
+        restoreState = true
     }
 }

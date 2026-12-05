@@ -1,36 +1,51 @@
 package pt.ulusofona.seen.ui
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import pt.ulusofona.seen.data.DemoData
+import pt.ulusofona.seen.model.DemoUser
 
+/**
+ * Pontos de entrada compatíveis para os quatro ecrãs principais definidos inicialmente.
+ * As implementações detalhadas encontram-se separadas no pacote ui.screens.
+ */
 @Composable
-fun HomeScreen() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("Início")
-    }
+fun HomeScreen(
+    user: DemoUser = DemoData.defaultUser,
+    onNavigateToProfile: () -> Unit = {},
+    onNavigateToList: () -> Unit = {}
+) {
+    pt.ulusofona.seen.ui.screens.HomeScreen(
+        user = user,
+        onNavigateToProfile = onNavigateToProfile,
+        onNavigateToList = onNavigateToList
+    )
 }
 
 @Composable
-fun SearchScreen() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("Pesquisa")
-    }
+fun SearchScreen(
+    onNavigateToProfile: () -> Unit = {}
+) {
+    pt.ulusofona.seen.ui.screens.SearchScreen(
+        onNavigateToProfile = onNavigateToProfile
+    )
 }
 
 @Composable
-fun WatchlistScreen() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("A Minha Lista")
-    }
+fun WatchlistScreen(
+    onNavigateToProfile: () -> Unit = {}
+) {
+    pt.ulusofona.seen.ui.screens.WatchlistScreen(
+        onNavigateToProfile = onNavigateToProfile
+    )
 }
 
 @Composable
-fun ProfileScreen() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("Perfil")
-    }
+fun ProfileScreen(
+    user: DemoUser = DemoData.defaultUser,
+    onLogout: () -> Unit = {}
+) {
+    pt.ulusofona.seen.ui.screens.ProfileScreen(
+        user = user,
+        onLogout = onLogout
+    )
 }
