@@ -12,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,15 +21,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,47 +41,44 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import pt.ulusofona.seen.data.DemoData
-import pt.ulusofona.seen.model.MediaItem
+import pt.ulusofona.seen.model.MediaSearchItem
 import pt.ulusofona.seen.model.SearchFilter
-import pt.ulusofona.seen.ui.components.MediaPreviewDialog
-import pt.ulusofona.seen.ui.components.PosterPlaceholder
+import pt.ulusofona.seen.ui.SearchUiState
+import pt.ulusofona.seen.ui.components.PosterArt
 import pt.ulusofona.seen.ui.components.SeenFilterPill
 import pt.ulusofona.seen.ui.components.SeenTopBar
 import pt.ulusofona.seen.ui.theme.SeenAccent
 import pt.ulusofona.seen.ui.theme.SeenBackground
 import pt.ulusofona.seen.ui.theme.SeenBorderSubtle
+import pt.ulusofona.seen.ui.theme.SeenPrimary
 import pt.ulusofona.seen.ui.theme.SeenSurface
 import pt.ulusofona.seen.ui.theme.SeenSurfaceVariant
 import pt.ulusofona.seen.ui.theme.SeenTextPrimary
 import pt.ulusofona.seen.ui.theme.SeenTextSecondary
 
 /**
- * Ecrã de Pesquisa com campo de texto, filtros (Todos, Filmes, Séries) e resultados.
- * Utiliza dados locais de demonstração com estrutura preparada para a futura OMDb API.
+ * Ecrã de Pesquisa ligado à OMDb API através do [SearchUiState].
+ * Apresenta barra de pesquisa, filtros (Todos, Filmes, Séries) e estados de carregamento, erro ou vazio.
  */
 @Composable
 fun SearchScreen(
+    searchState: SearchUiState = SearchUiState(),
+    onQueryChange: (String) -> Unit = {},
+    onFilterChange: (SearchFilter) -> Unit = {},
+    onSearchSubmit: () -> Unit = {},
+    onItemClick: (String) -> Unit = {},
     onNavigateToProfile: () -> Unit = {}
 ) {
-    var query by remember { mutableStateOf("") }
-    var selectedFilter by remember { mutableStateOf(SearchFilter.ALL) }
-    var selectedItem by remember { mutableStateOf<MediaItem?>(null) }
-
-    // DADOS DE DEMONSTRAÇÃO: Na etapa seguinte será substituído por pesquisa na OMDb API
-    val results = remember(query, selectedFilter) {
-        DemoData.searchMedia(query = query, filter = selectedFilter)
-    }
+    val focusManager = LocalFocusManager.current
 
     Column(
         modifier = Modifier
@@ -100,8 +101,8 @@ fun SearchScreen(
 
             // Campo de pesquisa estilizado no tema escuro
             OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
+                value = searchState.query,
+                onValueChange = onQueryChange,
                 placeholder = {
                     Text(
                         text = "Pesquisar filmes ou séries...",
@@ -116,8 +117,8 @@ fun SearchScreen(
                     )
                 },
                 trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
+                    if (searchState.query.isNotEmpty()) {
+                        IconButton(onClick = { onQueryChange("") }) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Limpar pesquisa",
@@ -127,6 +128,13 @@ fun SearchScreen(
                     }
                 },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(
+                    onSearch = {
+                        focusManager.clearFocus()
+                        onSearchSubmit()
+                    }
+                ),
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = SeenSurface,
@@ -150,8 +158,8 @@ fun SearchScreen(
                 SearchFilter.entries.forEach { filter ->
                     SeenFilterPill(
                         label = filter.label,
-                        selected = selectedFilter == filter,
-                        onClick = { selectedFilter = filter }
+                        selected = searchState.selectedFilter == filter,
+                        onClick = { onFilterChange(filter) }
                     )
                 }
             }
@@ -159,52 +167,109 @@ fun SearchScreen(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        if (results.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = "Nenhum resultado encontrado",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = SeenTextPrimary
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Tenta outro termo de pesquisa ou altera o filtro selecionado.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = SeenTextSecondary
+        when {
+            searchState.isLoading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = SeenAccent)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "A pesquisar na OMDb...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = SeenTextSecondary
+                        )
+                    }
+                }
+            }
+
+            searchState.errorMessage != null -> {
+                SearchStateMessage(
+                    title = "Não foi possível pesquisar",
+                    description = searchState.errorMessage,
+                    actionLabel = "Tentar novamente",
+                    onAction = onSearchSubmit
                 )
             }
-        } else {
-            LazyColumn(
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(results, key = { it.imdbId }) { item ->
-                    SearchResultCard(
-                        item = item,
-                        onClick = { selectedItem = item }
-                    )
+
+            !searchState.hasSearched -> {
+                SearchStateMessage(
+                    title = "Descobre filmes e séries",
+                    description = "Escreve pelo menos 2 caracteres para pesquisar títulos reais na OMDb API."
+                )
+            }
+
+            searchState.results.isEmpty() -> {
+                SearchStateMessage(
+                    title = "Nenhum resultado encontrado",
+                    description = "Tenta outro título ou altera o filtro selecionado."
+                )
+            }
+
+            else -> {
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(searchState.results, key = { it.imdbId }) { item ->
+                        SearchResultCard(
+                            item = item,
+                            onClick = { onItemClick(item.imdbId) }
+                        )
+                    }
                 }
             }
         }
     }
+}
 
-    selectedItem?.let { item ->
-        MediaPreviewDialog(
-            item = item,
-            onDismiss = { selectedItem = null }
+@Composable
+private fun SearchStateMessage(
+    title: String,
+    description: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = SeenTextPrimary,
+            textAlign = TextAlign.Center
         )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = SeenTextSecondary,
+            textAlign = TextAlign.Center
+        )
+        if (actionLabel != null && onAction != null) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(
+                onClick = onAction,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = SeenPrimary,
+                    contentColor = SeenTextPrimary
+                )
+            ) {
+                Text(actionLabel)
+            }
+        }
     }
 }
 
 @Composable
 private fun SearchResultCard(
-    item: MediaItem,
+    item: MediaSearchItem,
     onClick: () -> Unit
 ) {
     Surface(
@@ -222,8 +287,11 @@ private fun SearchResultCard(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PosterPlaceholder(
-                item = item,
+            PosterArt(
+                title = item.title,
+                typeLabel = item.type.label,
+                posterUrl = item.posterUrl,
+                fallbackColorHex = item.fallbackColorHex,
                 compact = true,
                 modifier = Modifier
                     .width(70.dp)
@@ -234,55 +302,32 @@ private fun SearchResultCard(
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleMedium,
                     color = SeenTextPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
 
                 Text(
-                    text = "${item.type.label} • ${item.year} • ${item.durationLabel}",
+                    text = item.year,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = SeenTextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = SeenTextSecondary
                 )
-
-                Text(
-                    text = item.genre,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = SeenTextSecondary.copy(alpha = 0.85f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(modifier = Modifier.height(2.dp))
 
                 Surface(
                     color = SeenSurfaceVariant,
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    Text(
+                        text = item.type.label,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = SeenAccent,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            tint = SeenAccent,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = item.imdbRating,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = SeenTextPrimary
-                        )
-                    }
+                    )
                 }
             }
         }

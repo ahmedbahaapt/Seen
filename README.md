@@ -26,20 +26,23 @@ Seen provides a clean, minimalist experience for movie and series enthusiasts to
 - **Language:** Kotlin
 - **UI Framework:** Jetpack Compose (Material Design 3)
 - **Navigation:** Jetpack Navigation Compose
-- **Networking:** Retrofit 2 & Gson (OMDb API)
-- **Backend & Database:** Firebase Authentication & Cloud Firestore
+- **Networking & Images:** Retrofit 2, Gson & Coil (OMDb API)
+- **Backend & Database:** Firebase Authentication & Cloud Firestore *(Phase 3)*
 - **Build System:** Gradle (Kotlin DSL)
 
 ## Project Structure
 
 ```text
 app/src/main/java/pt/ulusofona/seen/
-├── data/          # Repositories and Firebase data sources
-├── model/         # Data models (OMDb responses, Watchlist items, User)
+├── data/          # Demo data & OMDb repository with in-memory cache
+├── model/         # Data models (OMDb responses, MediaDetail, Demo models)
 ├── network/       # Retrofit client and OMDb API service definitions
-├── ui/            # Jetpack Compose screens, components, and Material 3 theme
-│   ├── theme/     # Color palette, typography, and theme setup
-│   └── Screens.kt # Core navigation screens
+├── ui/            # Jetpack Compose screens, components, ViewModel, and theme
+│   ├── components/# Reusable UI components (Top bar, posters, filters)
+│   ├── screens/   # Auth, Home, Search, Detail, Watchlist, and Profile screens
+│   ├── theme/     # Dark color palette, typography, and theme setup
+│   ├── Screens.kt # Screen entry points
+│   └── SeenViewModel.kt
 └── MainActivity.kt
 ```
 
@@ -58,16 +61,20 @@ app/src/main/java/pt/ulusofona/seen/
    git clone https://github.com/ahmedbahaapt/Seen.git
    ```
 2. Open the project in **Android Studio**.
-3. Place your `google-services.json` file inside the `app/` directory.
-4. Configure your OMDb API key in the network configuration.
+3. Configure your **OMDb API Key** in the `local.properties` file at the root of the project (this file is ignored by Git and should never be committed):
+   ```properties
+   OMDB_API_KEY=your_omdb_api_key_here
+   ```
+   Gradle reads this property automatically and exposes it via `BuildConfig.OMDB_API_KEY`. If no key is provided, the app still compiles, and the Search screen displays a configuration message.
+4. *(Phase 3)* Place your `google-services.json` file inside the `app/` directory for Firebase integration.
 5. Sync Gradle and run the application on an emulator or physical Android device.
 
 ## Development Roadmap
 
 - [x] Project architecture & package setup
 - [x] Base navigation & Bottom Navigation Bar (4 core screens)
-- [ ] OMDb API integration (Search & Title Details)
-- [ ] Dark theme & custom UI styling
+- [x] Dark theme & custom UI styling
+- [x] OMDb API integration (Search & Title Details)
 - [ ] Firebase Authentication & Firestore Watchlist sync
 - [ ] Viewing statistics & Profile dashboard
 
