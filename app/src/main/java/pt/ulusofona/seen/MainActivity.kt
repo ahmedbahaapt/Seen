@@ -27,23 +27,29 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import pt.ulusofona.seen.data.DemoData
 import pt.ulusofona.seen.ui.HomeScreen
 import pt.ulusofona.seen.ui.ProfileScreen
 import pt.ulusofona.seen.ui.SearchScreen
+import pt.ulusofona.seen.ui.SeenViewModel
 import pt.ulusofona.seen.ui.WatchlistScreen
 import pt.ulusofona.seen.ui.screens.AuthScreen
+import pt.ulusofona.seen.ui.screens.DetailScreen
 import pt.ulusofona.seen.ui.theme.SeenBackground
 import pt.ulusofona.seen.ui.theme.SeenNavBarBackground
 import pt.ulusofona.seen.ui.theme.SeenPrimary
@@ -82,10 +88,15 @@ class MainActivity : ComponentActivity() {
  * Composable raiz que configura o Scaffold, a barra de navegação inferior e as rotas da aplicação.
  */
 @Composable
-fun SeenApp() {
+fun SeenApp(
+    seenViewModel: SeenViewModel = viewModel()
+) {
     val navController = rememberNavController()
     // Estado temporário em memória apenas para demonstração (sem persistência)
     var currentUser by remember { mutableStateOf(DemoData.defaultUser) }
+    val searchState by seenViewModel.searchState.collectAsState()
+    val detailState by seenViewModel.detailState.collectAsState()
+    val demoPosters by seenViewModel.demoPosters.collectAsState()
 
     val items = listOf(
         BottomNavItem("inicio", "Início", Icons.Default.Home),
@@ -144,17 +155,32 @@ fun SeenApp() {
             composable("inicio") {
                 HomeScreen(
                     user = currentUser,
+                    demoPosters = demoPosters,
+                    onItemClick = { imdbId ->
+                        navController.navigate("detalhes/$imdbId")
+                    },
                     onNavigateToProfile = { navigateToMainTab(navController, "perfil") },
                     onNavigateToList = { navigateToMainTab(navController, "lista") }
                 )
             }
             composable("pesquisa") {
                 SearchScreen(
+                    searchState = searchState,
+                    onQueryChange = seenViewModel::onSearchQueryChange,
+                    onFilterChange = seenViewModel::onSearchFilterChange,
+                    onSearchSubmit = seenViewModel::submitSearch,
+                    onItemClick = { imdbId ->
+                        navController.navigate("detalhes/$imdbId")
+                    },
                     onNavigateToProfile = { navigateToMainTab(navController, "perfil") }
                 )
             }
             composable("lista") {
                 WatchlistScreen(
+                    demoPosters = demoPosters,
+                    onItemClick = { imdbId ->
+                        navController.navigate("detalhes/$imdbId")
+                    },
                     onNavigateToProfile = { navigateToMainTab(navController, "perfil") }
                 )
             }
@@ -168,6 +194,18 @@ fun SeenApp() {
                             launchSingleTop = true
                         }
                     }
+                )
+            }
+            composable(
+                route = "detalhes/{imdbId}",
+                arguments = listOf(navArgument("imdbId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val imdbId = backStackEntry.arguments?.getString("imdbId").orEmpty()
+                DetailScreen(
+                    imdbId = imdbId,
+                    detailState = detailState,
+                    onLoadDetails = seenViewModel::loadDetails,
+                    onBackClick = { navController.popBackStack() }
                 )
             }
         }

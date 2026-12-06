@@ -30,10 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -41,9 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pt.ulusofona.seen.data.DemoData
 import pt.ulusofona.seen.model.DemoUser
-import pt.ulusofona.seen.model.MediaItem
 import pt.ulusofona.seen.ui.components.MediaPosterCard
-import pt.ulusofona.seen.ui.components.MediaPreviewDialog
 import pt.ulusofona.seen.ui.components.SeenTopBar
 import pt.ulusofona.seen.ui.theme.SeenAccent
 import pt.ulusofona.seen.ui.theme.SeenBackground
@@ -59,6 +54,8 @@ import pt.ulusofona.seen.ui.theme.SeenTextSecondary
 @Composable
 fun HomeScreen(
     user: DemoUser = DemoData.defaultUser,
+    demoPosters: Map<String, String?> = emptyMap(),
+    onItemClick: (String) -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToList: () -> Unit = {}
 ) {
@@ -66,7 +63,6 @@ fun HomeScreen(
     val stats = DemoData.homeStats
     val continuingItems = remember { DemoData.getContinuingItems() }
     val recentItems = remember { DemoData.getRecentItems() }
-    var selectedItem by remember { mutableStateOf<MediaItem?>(null) }
 
     LazyColumn(
         modifier = Modifier
@@ -152,7 +148,8 @@ fun HomeScreen(
                 items(continuingItems, key = { it.imdbId }) { item ->
                     MediaPosterCard(
                         item = item,
-                        onClick = { selectedItem = item }
+                        posterUrlOverride = demoPosters[item.imdbId],
+                        onClick = { onItemClick(item.imdbId) }
                     )
                 }
             }
@@ -173,18 +170,12 @@ fun HomeScreen(
                 items(recentItems, key = { it.imdbId }) { item ->
                     MediaPosterCard(
                         item = item,
-                        onClick = { selectedItem = item }
+                        posterUrlOverride = demoPosters[item.imdbId],
+                        onClick = { onItemClick(item.imdbId) }
                     )
                 }
             }
         }
-    }
-
-    selectedItem?.let { item ->
-        MediaPreviewDialog(
-            item = item,
-            onDismiss = { selectedItem = null }
-        )
     }
 }
 

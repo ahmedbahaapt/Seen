@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import pt.ulusofona.seen.data.DemoData
 import pt.ulusofona.seen.model.MediaItem
 import pt.ulusofona.seen.model.WatchStatus
-import pt.ulusofona.seen.ui.components.MediaPreviewDialog
 import pt.ulusofona.seen.ui.components.PosterPlaceholder
 import pt.ulusofona.seen.ui.components.SeenFilterPill
 import pt.ulusofona.seen.ui.components.SeenTopBar
@@ -66,10 +65,11 @@ import pt.ulusofona.seen.ui.theme.SeenTextSecondary
  */
 @Composable
 fun WatchlistScreen(
+    demoPosters: Map<String, String?> = emptyMap(),
+    onItemClick: (String) -> Unit = {},
     onNavigateToProfile: () -> Unit = {}
 ) {
     var selectedStatus by remember { mutableStateOf(WatchStatus.WATCHING) }
-    var selectedItem by remember { mutableStateOf<MediaItem?>(null) }
 
     // DADOS DE DEMONSTRAÇÃO: Lista filtrada por estado sem persistência
     val itemsForStatus = remember(selectedStatus) {
@@ -119,23 +119,18 @@ fun WatchlistScreen(
             items(itemsForStatus, key = { it.imdbId }) { item ->
                 WatchlistItemCard(
                     item = item,
-                    onClick = { selectedItem = item }
+                    posterUrlOverride = demoPosters[item.imdbId],
+                    onClick = { onItemClick(item.imdbId) }
                 )
             }
         }
-    }
-
-    selectedItem?.let { item ->
-        MediaPreviewDialog(
-            item = item,
-            onDismiss = { selectedItem = null }
-        )
     }
 }
 
 @Composable
 private fun WatchlistItemCard(
     item: MediaItem,
+    posterUrlOverride: String? = null,
     onClick: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -157,6 +152,7 @@ private fun WatchlistItemCard(
         ) {
             PosterPlaceholder(
                 item = item,
+                posterUrlOverride = posterUrlOverride,
                 compact = true,
                 modifier = Modifier
                     .width(74.dp)
