@@ -81,22 +81,6 @@ fun SeenTopBar(
             ),
             color = SeenTextPrimary
         )
-
-        Surface(
-            shape = CircleShape,
-            color = SeenSurface,
-            border = BorderStroke(1.dp, SeenBorderSubtle),
-            modifier = Modifier.size(40.dp)
-        ) {
-            IconButton(onClick = onProfileClick) {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = "Abrir perfil",
-                    tint = SeenTextPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
     }
 }
 

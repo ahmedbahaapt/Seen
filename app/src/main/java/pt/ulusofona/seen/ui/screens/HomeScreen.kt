@@ -62,35 +62,32 @@ fun HomeScreen(
     onNavigateToProfile: () -> Unit = {},
     onNavigateToList: () -> Unit = {}
 ) {
-    val moviesWatched = remember(watchlist) {
-        watchlist.count {
-            it.toWatchStatus() == WatchStatus.WATCHED && it.toMediaType() == MediaType.MOVIE
-        }
+    val watchedItems = remember(watchlist) {
+        watchlist.filter { it.toWatchStatus() == WatchStatus.WATCHED }
     }
 
-    val seriesWatched = remember(watchlist) {
-        watchlist.count {
-            it.toWatchStatus() == WatchStatus.WATCHED && it.toMediaType() == MediaType.SERIES
-        }
+    val moviesWatched = remember(watchedItems) {
+        watchedItems.count { it.toMediaType() == MediaType.MOVIE }
     }
 
-    val totalTimeLabel = remember(watchlist) {
-        val totalMinutes = watchlist
-            .filter { it.toWatchStatus() == WatchStatus.WATCHED }
-            .sumOf { extractMinutes(it.runtime) }
+    val seriesWatched = remember(watchedItems) {
+        watchedItems.count { it.toMediaType() == MediaType.SERIES }
+    }
+
+    val totalTimeLabel = remember(watchedItems) {
+        val totalMinutes = watchedItems.sumOf { extractMinutes(it.runtime) }
+        val hours = totalMinutes / 60
+        val minutes = totalMinutes % 60
         when {
             totalMinutes <= 0 -> "0h"
-            totalMinutes < 60 -> "${totalMinutes}m"
-            else -> "${totalMinutes / 60}h"
+            hours == 0 -> "${minutes}m"
+            minutes == 0 -> "${hours}h"
+            else -> "${hours}h ${minutes}m"
         }
     }
 
     val continuingItems = remember(watchlist) {
         watchlist.filter { it.toWatchStatus() == WatchStatus.WATCHING }
-    }
-
-    val recentItems = remember(watchlist) {
-        watchlist.take(10)
     }
 
     LazyColumn(
@@ -189,20 +186,20 @@ fun HomeScreen(
 
         item {
             SectionHeader(
-                title = "Adicionados recentemente",
+                title = "Vistos",
                 onSeeAllClick = onNavigateToList
             )
             Spacer(modifier = Modifier.height(12.dp))
-            if (recentItems.isEmpty()) {
+            if (watchedItems.isEmpty()) {
                 EmptySectionCard(
-                    message = "Pesquisa um filme ou série e adiciona-o à tua lista."
+                    message = "Ainda não marcaste nenhum filme ou série como \"Visto\"."
                 )
             } else {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(recentItems, key = { it.imdbId }) { item ->
+                    items(watchedItems, key = { it.imdbId }) { item ->
                         HomePosterCard(
                             item = item,
                             onClick = { onItemClick(item.imdbId) }
@@ -290,8 +287,9 @@ private fun StatColumn(
         Text(
             text = value,
             color = SeenTextPrimary,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(

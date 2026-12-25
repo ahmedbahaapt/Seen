@@ -88,7 +88,7 @@ fun SeenApp(
     val watchlist by seenViewModel.watchlist.collectAsState()
     val searchState by seenViewModel.searchState.collectAsState()
     val detailState by seenViewModel.detailState.collectAsState()
-    val demoPosters by seenViewModel.demoPosters.collectAsState()
+
 
     val startDestination = remember {
         if (seenViewModel.authState.value.isAuthenticated) "inicio" else "auth"
@@ -203,6 +203,7 @@ fun SeenApp(
                         navController.navigate("detalhes/$imdbId")
                     },
                     onUpdateWatchStatus = seenViewModel::updateWatchStatus,
+                    onToggleFavorite = seenViewModel::updateFavorite,
                     onRemoveFromWatchlist = seenViewModel::removeFromWatchlist,
                     onNavigateToProfile = { navigateToMainTab(navController, "perfil") }
                 )
@@ -219,19 +220,24 @@ fun SeenApp(
                     }
                 )
             }
+
             composable(
                 route = "detalhes/{imdbId}",
                 arguments = listOf(navArgument("imdbId") { type = NavType.StringType })
             ) { backStackEntry ->
                 val imdbId = backStackEntry.arguments?.getString("imdbId").orEmpty()
-                val currentWatchStatus = watchlist.find { it.imdbId == imdbId }?.toWatchStatus()
+                val watchlistItem = watchlist.find { it.imdbId == imdbId }
                 DetailScreen(
                     imdbId = imdbId,
                     detailState = detailState,
-                    currentWatchStatus = currentWatchStatus,
+                    currentWatchStatus = watchlistItem?.toWatchStatus(),
+                    isFavorite = watchlistItem?.isFavorite ?: false,
+                    userRating = watchlistItem?.userRating ?: 0,
                     onLoadDetails = seenViewModel::loadDetails,
                     onAddToWatchlist = seenViewModel::addToWatchlist,
                     onUpdateWatchStatus = seenViewModel::updateWatchStatus,
+                    onToggleFavorite = seenViewModel::updateFavorite,
+                    onUpdateRating = seenViewModel::updateRating,
                     onRemoveFromWatchlist = seenViewModel::removeFromWatchlist,
                     onBackClick = { navController.popBackStack() }
                 )

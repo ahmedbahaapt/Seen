@@ -85,4 +85,39 @@ class WatchlistRepository(
                     continuation.resume(Result.failure(e))
                 }
         }
+    suspend fun updateFavorite(uid: String, imdbId: String, isFavorite: Boolean): Result<Unit> =
+        suspendCancellableCoroutine { continuation ->
+            watchlistCollection(uid)
+                .document(imdbId)
+                .update(
+                    mapOf(
+                        "isFavorite" to isFavorite,
+                        "updatedAt" to System.currentTimeMillis()
+                    )
+                )
+                .addOnSuccessListener {
+                    continuation.resume(Result.success(Unit))
+                }
+                .addOnFailureListener { e ->
+                    continuation.resume(Result.failure(e))
+                }
+        }
+
+    suspend fun updateRating(uid: String, imdbId: String, rating: Int): Result<Unit> =
+        suspendCancellableCoroutine { continuation ->
+            watchlistCollection(uid)
+                .document(imdbId)
+                .update(
+                    mapOf(
+                        "userRating" to rating.coerceIn(0, 5),
+                        "updatedAt" to System.currentTimeMillis()
+                    )
+                )
+                .addOnSuccessListener {
+                    continuation.resume(Result.success(Unit))
+                }
+                .addOnFailureListener { e ->
+                    continuation.resume(Result.failure(e))
+                }
+        }
 }

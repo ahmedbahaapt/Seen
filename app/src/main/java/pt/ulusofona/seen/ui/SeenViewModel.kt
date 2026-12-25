@@ -203,6 +203,19 @@ class SeenViewModel(
             watchlistRepository.removeItem(uid, imdbId)
         }
     }
+    fun updateFavorite(imdbId: String, isFavorite: Boolean) {
+        val uid = authRepository.currentUser?.uid ?: return
+        viewModelScope.launch {
+            watchlistRepository.updateFavorite(uid, imdbId, isFavorite)
+        }
+    }
+
+    fun updateRating(imdbId: String, rating: Int) {
+        val uid = authRepository.currentUser?.uid ?: return
+        viewModelScope.launch {
+            watchlistRepository.updateRating(uid, imdbId, rating)
+        }
+    }
 
     fun onSearchQueryChange(newQuery: String) {
         _searchState.update { it.copy(query = newQuery, errorMessage = null) }

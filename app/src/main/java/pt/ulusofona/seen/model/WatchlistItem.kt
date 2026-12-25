@@ -8,6 +8,8 @@
  */
 package pt.ulusofona.seen.model
 
+import com.google.firebase.firestore.PropertyName
+
 data class WatchlistItem(
     val imdbId: String = "",
     val title: String = "",
@@ -20,7 +22,11 @@ data class WatchlistItem(
     val posterUrl: String? = null,
     val fallbackColorHex: Long = 0xFF283E5A,
     val status: String = WatchStatus.WANT_TO_WATCH.name,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    @get:PropertyName("isFavorite")
+    @set:PropertyName("isFavorite")
+    var isFavorite: Boolean = false,
+    val userRating: Int = 0,
 )
 
 fun WatchlistItem.toMediaType(): MediaType =

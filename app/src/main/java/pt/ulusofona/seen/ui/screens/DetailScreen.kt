@@ -31,6 +31,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -68,9 +70,13 @@ fun DetailScreen(
     imdbId: String,
     detailState: DetailUiState,
     currentWatchStatus: WatchStatus?,
+    isFavorite: Boolean,
+    userRating: Int,
     onLoadDetails: (String) -> Unit,
     onAddToWatchlist: (MediaDetail, WatchStatus) -> Unit,
     onUpdateWatchStatus: (String, WatchStatus) -> Unit,
+    onToggleFavorite: (String, Boolean) -> Unit,
+    onUpdateRating: (String, Int) -> Unit,
     onRemoveFromWatchlist: (String) -> Unit,
     onBackClick: () -> Unit
 ) {
@@ -163,8 +169,12 @@ fun DetailScreen(
                 DetailContent(
                     detail = detailState.detail,
                     currentWatchStatus = currentWatchStatus,
+                    isFavorite = isFavorite,
+                    userRating = userRating,
                     onAddToWatchlist = onAddToWatchlist,
                     onUpdateWatchStatus = onUpdateWatchStatus,
+                    onToggleFavorite = onToggleFavorite,
+                    onUpdateRating = onUpdateRating,
                     onRemoveFromWatchlist = onRemoveFromWatchlist
                 )
             }
@@ -176,8 +186,12 @@ fun DetailScreen(
 private fun DetailContent(
     detail: MediaDetail,
     currentWatchStatus: WatchStatus?,
+    isFavorite: Boolean,
+    userRating: Int,
     onAddToWatchlist: (MediaDetail, WatchStatus) -> Unit,
     onUpdateWatchStatus: (String, WatchStatus) -> Unit,
+    onToggleFavorite: (String, Boolean) -> Unit,
+    onUpdateRating: (String, Int) -> Unit,
     onRemoveFromWatchlist: (String) -> Unit
 ) {
     Column(
@@ -273,8 +287,12 @@ private fun DetailContent(
         WatchlistActionCard(
             detail = detail,
             currentWatchStatus = currentWatchStatus,
+            isFavorite = isFavorite,
+            userRating = userRating,
             onAddToWatchlist = onAddToWatchlist,
             onUpdateWatchStatus = onUpdateWatchStatus,
+            onToggleFavorite = onToggleFavorite,
+            onUpdateRating = onUpdateRating,
             onRemoveFromWatchlist = onRemoveFromWatchlist
         )
 
@@ -311,8 +329,12 @@ private fun DetailContent(
 private fun WatchlistActionCard(
     detail: MediaDetail,
     currentWatchStatus: WatchStatus?,
+    isFavorite: Boolean,
+    userRating: Int,
     onAddToWatchlist: (MediaDetail, WatchStatus) -> Unit,
     onUpdateWatchStatus: (String, WatchStatus) -> Unit,
+    onToggleFavorite: (String, Boolean) -> Unit,
+    onUpdateRating: (String, Int) -> Unit,
     onRemoveFromWatchlist: (String) -> Unit
 ) {
     DetailSectionCard(title = "A minha lista") {
@@ -383,24 +405,87 @@ private fun WatchlistActionCard(
                 }
             }
 
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "A tua avaliação",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = SeenTextSecondary
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    for (star in 1..5) {
+                        val isFilled = star <= userRating
+                        IconButton(
+                            onClick = {
+                                val nextRating = if (userRating == star) 0 else star
+                                onUpdateRating(detail.imdbId, nextRating)
+                            },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Star,
+                                contentDescription = "$star estrelas",
+                                tint = if (isFilled) SeenAccent else SeenTextSecondary.copy(alpha = 0.35f),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(4.dp))
 
-            OutlinedButton(
-                onClick = { onRemoveFromWatchlist(detail.imdbId) },
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, Color(0xFFE57373).copy(alpha = 0.6f)),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = Color(0xFFE57373)
-                )
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Remover da lista")
+                OutlinedButton(
+                    onClick = { onToggleFavorite(detail.imdbId, !isFavorite) },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isFavorite) Color(0xFFFF6B81) else SeenBorderSubtle
+                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (isFavorite) Color(0xFFFF6B81).copy(alpha = 0.14f) else Color.Transparent,
+                        contentColor = if (isFavorite) Color(0xFFFF6B81) else SeenTextPrimary
+                    )
+                ) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (isFavorite) "Favorito" else "Favoritar")
+                }
+
+                OutlinedButton(
+                    onClick = { onRemoveFromWatchlist(detail.imdbId) },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Color(0xFFE57373).copy(alpha = 0.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = Color(0xFFE57373)
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Remover")
+                }
             }
         }
     }
