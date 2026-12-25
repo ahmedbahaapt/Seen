@@ -2,8 +2,8 @@
  * Projeto: Seen
  * Unidade Curricular: Programação para Dispositivos Móveis
  * Autores:
- * - José Pedro Moreira - a22406337
- * - Ahmed Al-Majmaie - a22407520
+ *  - José Pedro Moreira - a22406337
+ *  - Ahmed Al-Majmaie - a22407520
  * Universidade Lusófona - Engenharia Informática
  */
 package pt.ulusofona.seen.ui.screens
@@ -31,7 +31,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,15 +42,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import pt.ulusofona.seen.data.DemoData
-import pt.ulusofona.seen.model.MediaItem
 import pt.ulusofona.seen.model.WatchStatus
-import pt.ulusofona.seen.ui.components.PosterPlaceholder
+import pt.ulusofona.seen.model.WatchlistItem
+import pt.ulusofona.seen.model.toMediaType
+import pt.ulusofona.seen.model.toWatchStatus
+import pt.ulusofona.seen.ui.components.PosterArt
 import pt.ulusofona.seen.ui.components.SeenFilterPill
 import pt.ulusofona.seen.ui.components.SeenTopBar
-import pt.ulusofona.seen.ui.theme.SeenAccent
 import pt.ulusofona.seen.ui.theme.SeenBackground
 import pt.ulusofona.seen.ui.theme.SeenBorderSubtle
 import pt.ulusofona.seen.ui.theme.SeenSurface
@@ -59,21 +60,18 @@ import pt.ulusofona.seen.ui.theme.SeenSurfaceVariant
 import pt.ulusofona.seen.ui.theme.SeenTextPrimary
 import pt.ulusofona.seen.ui.theme.SeenTextSecondary
 
-/**
- * Ecrã "A minha lista" baseado no mockup da Fase 1.
- * Apresenta filtros por estado (Quero ver, A ver, Visto) e cartões com dados de demonstração.
- */
 @Composable
 fun WatchlistScreen(
-    demoPosters: Map<String, String?> = emptyMap(),
+    watchlist: List<WatchlistItem>,
     onItemClick: (String) -> Unit = {},
+    onUpdateWatchStatus: (String, WatchStatus) -> Unit = { _, _ -> },
+    onRemoveFromWatchlist: (String) -> Unit = {},
     onNavigateToProfile: () -> Unit = {}
 ) {
-    var selectedStatus by remember { mutableStateOf(WatchStatus.WATCHING) }
+    var selectedStatus by remember { mutableStateOf(WatchStatus.WANT_TO_WATCH) }
 
-    // DADOS DE DEMONSTRAÇÃO: Lista filtrada por estado sem persistência
-    val itemsForStatus = remember(selectedStatus) {
-        DemoData.getWatchlistByStatus(selectedStatus)
+    val itemsForStatus = remember(watchlist, selectedStatus) {
+        watchlist.filter { it.toWatchStatus() == selectedStatus }
     }
 
     Column(
@@ -95,7 +93,6 @@ fun WatchlistScreen(
             )
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Filtros de estado: Quero ver, A ver, Visto
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -112,16 +109,46 @@ fun WatchlistScreen(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        LazyColumn(
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(itemsForStatus, key = { it.imdbId }) { item ->
-                WatchlistItemCard(
-                    item = item,
-                    posterUrlOverride = demoPosters[item.imdbId],
-                    onClick = { onItemClick(item.imdbId) }
-                )
+        if (itemsForStatus.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Sem títulos em \"${selectedStatus.label}\"",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = SeenTextPrimary,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Pesquisa um filme ou série e adiciona-o à tua lista para o veres aqui.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = SeenTextSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(itemsForStatus, key = { it.imdbId }) { item ->
+                    WatchlistItemCard(
+                        item = item,
+                        onClick = { onItemClick(item.imdbId) },
+                        onUpdateWatchStatus = { newStatus ->
+                            onUpdateWatchStatus(item.imdbId, newStatus)
+                        },
+                        onRemove = { onRemoveFromWatchlist(item.imdbId) }
+                    )
+                }
             }
         }
     }
@@ -129,11 +156,14 @@ fun WatchlistScreen(
 
 @Composable
 private fun WatchlistItemCard(
-    item: MediaItem,
-    posterUrlOverride: String? = null,
-    onClick: () -> Unit
+    item: WatchlistItem,
+    onClick: () -> Unit,
+    onUpdateWatchStatus: (WatchStatus) -> Unit,
+    onRemove: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val mediaType = item.toMediaType()
+    val currentStatus = item.toWatchStatus()
 
     Surface(
         color = SeenSurface,
@@ -150,10 +180,12 @@ private fun WatchlistItemCard(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PosterPlaceholder(
-                item = item,
-                posterUrlOverride = posterUrlOverride,
-                compact = true,
+            PosterArt(
+                title = item.title,
+                typeLabel = mediaType.label,
+                posterUrl = item.posterUrl,
+                fallbackColorHex = item.fallbackColorHex,
+                ratingLabel = item.imdbRating,
                 modifier = Modifier
                     .width(74.dp)
                     .height(106.dp)
@@ -179,7 +211,7 @@ private fun WatchlistItemCard(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "${item.type.label} • ${item.year}",
+                            text = "${mediaType.label} • ${item.year}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = SeenTextSecondary
                         )
@@ -205,14 +237,33 @@ private fun WatchlistItemCard(
                                     onClick()
                                 }
                             )
+                            WatchStatus.entries
+                                .filter { it != currentStatus }
+                                .forEach { targetStatus ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                "Mover para ${targetStatus.label}",
+                                                color = SeenTextPrimary
+                                            )
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onUpdateWatchStatus(targetStatus)
+                                        }
+                                    )
+                                }
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        "Gestão de lista (Fase seguinte)",
-                                        color = SeenTextSecondary
+                                        "Remover da lista",
+                                        color = Color(0xFFE57373)
                                     )
                                 },
-                                onClick = { menuExpanded = false }
+                                onClick = {
+                                    menuExpanded = false
+                                    onRemove()
+                                }
                             )
                         }
                     }
@@ -220,25 +271,12 @@ private fun WatchlistItemCard(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Barra de progresso visual alinhada com o mockup da Fase 1
-                val progressValue = item.progressFraction
-                if (progressValue != null) {
-                    LinearProgressIndicator(
-                        progress = { progressValue },
-                        color = SeenAccent,
-                        trackColor = SeenSurfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                }
-
                 Text(
-                    text = item.progressLabel ?: item.durationLabel,
+                    text = item.genre.ifBlank { item.runtime },
                     style = MaterialTheme.typography.labelMedium,
-                    color = SeenTextSecondary
+                    color = SeenTextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

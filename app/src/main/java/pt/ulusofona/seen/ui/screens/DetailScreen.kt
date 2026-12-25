@@ -2,14 +2,15 @@
  * Projeto: Seen
  * Unidade Curricular: Programação para Dispositivos Móveis
  * Autores:
- * - José Pedro Moreira - a22406337
- * - Ahmed Al-Majmaie - a22407520
+ *  - José Pedro Moreira - a22406337
+ *  - Ahmed Al-Majmaie - a22407520
  * Universidade Lusófona - Engenharia Informática
  */
 package pt.ulusofona.seen.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,17 +38,20 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import pt.ulusofona.seen.model.MediaDetail
 import pt.ulusofona.seen.model.MediaType
+import pt.ulusofona.seen.model.WatchStatus
 import pt.ulusofona.seen.ui.DetailUiState
 import pt.ulusofona.seen.ui.components.PosterArt
 import pt.ulusofona.seen.ui.theme.SeenAccent
@@ -56,14 +63,15 @@ import pt.ulusofona.seen.ui.theme.SeenSurfaceVariant
 import pt.ulusofona.seen.ui.theme.SeenTextPrimary
 import pt.ulusofona.seen.ui.theme.SeenTextSecondary
 
-/**
- * Ecrã dedicado aos detalhes de um filme ou série obtidos através da OMDb API pelo IMDb ID.
- */
 @Composable
 fun DetailScreen(
     imdbId: String,
     detailState: DetailUiState,
+    currentWatchStatus: WatchStatus?,
     onLoadDetails: (String) -> Unit,
+    onAddToWatchlist: (MediaDetail, WatchStatus) -> Unit,
+    onUpdateWatchStatus: (String, WatchStatus) -> Unit,
+    onRemoveFromWatchlist: (String) -> Unit,
     onBackClick: () -> Unit
 ) {
     LaunchedEffect(imdbId) {
@@ -75,7 +83,6 @@ fun DetailScreen(
             .fillMaxSize()
             .background(SeenBackground)
     ) {
-        // Barra superior com botão para regressar ao ecrã anterior
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -153,14 +160,26 @@ fun DetailScreen(
             }
 
             detailState.detail != null -> {
-                DetailContent(detail = detailState.detail)
+                DetailContent(
+                    detail = detailState.detail,
+                    currentWatchStatus = currentWatchStatus,
+                    onAddToWatchlist = onAddToWatchlist,
+                    onUpdateWatchStatus = onUpdateWatchStatus,
+                    onRemoveFromWatchlist = onRemoveFromWatchlist
+                )
             }
         }
     }
 }
 
 @Composable
-private fun DetailContent(detail: MediaDetail) {
+private fun DetailContent(
+    detail: MediaDetail,
+    currentWatchStatus: WatchStatus?,
+    onAddToWatchlist: (MediaDetail, WatchStatus) -> Unit,
+    onUpdateWatchStatus: (String, WatchStatus) -> Unit,
+    onRemoveFromWatchlist: (String) -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -168,7 +187,6 @@ private fun DetailContent(detail: MediaDetail) {
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Cabeçalho com poster e informação principal
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -252,7 +270,14 @@ private fun DetailContent(detail: MediaDetail) {
             }
         }
 
-        // Cartão de metadados (Género, Duração e Temporadas quando aplicável)
+        WatchlistActionCard(
+            detail = detail,
+            currentWatchStatus = currentWatchStatus,
+            onAddToWatchlist = onAddToWatchlist,
+            onUpdateWatchStatus = onUpdateWatchStatus,
+            onRemoveFromWatchlist = onRemoveFromWatchlist
+        )
+
         DetailSectionCard(title = "Informação") {
             DetailMetaRow(label = "Ano", value = detail.year)
             DetailMetaRow(label = "Género", value = detail.genre)
@@ -262,7 +287,6 @@ private fun DetailContent(detail: MediaDetail) {
             }
         }
 
-        // Sinopse
         DetailSectionCard(title = "Sinopse") {
             Text(
                 text = detail.plot,
@@ -271,7 +295,6 @@ private fun DetailContent(detail: MediaDetail) {
             )
         }
 
-        // Elenco
         DetailSectionCard(title = "Elenco") {
             Text(
                 text = detail.actors,
@@ -281,6 +304,105 @@ private fun DetailContent(detail: MediaDetail) {
         }
 
         Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun WatchlistActionCard(
+    detail: MediaDetail,
+    currentWatchStatus: WatchStatus?,
+    onAddToWatchlist: (MediaDetail, WatchStatus) -> Unit,
+    onUpdateWatchStatus: (String, WatchStatus) -> Unit,
+    onRemoveFromWatchlist: (String) -> Unit
+) {
+    DetailSectionCard(title = "A minha lista") {
+        if (currentWatchStatus == null) {
+            Button(
+                onClick = { onAddToWatchlist(detail, WatchStatus.WANT_TO_WATCH) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = SeenPrimary,
+                    contentColor = SeenTextPrimary
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Adicionar à lista")
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                WatchStatus.entries.forEach { status ->
+                    val isSelected = status == currentWatchStatus
+                    Surface(
+                        color = if (isSelected) SeenPrimary else SeenSurfaceVariant,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (isSelected) SeenAccent else SeenBorderSubtle
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable {
+                                if (!isSelected) {
+                                    onUpdateWatchStatus(detail.imdbId, status)
+                                }
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = SeenTextPrimary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                            }
+                            Text(
+                                text = status.label,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                ),
+                                color = if (isSelected) SeenTextPrimary else SeenTextSecondary,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            OutlinedButton(
+                onClick = { onRemoveFromWatchlist(detail.imdbId) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, Color(0xFFE57373).copy(alpha = 0.6f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = Color(0xFFE57373)
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Remover da lista")
+            }
+        }
     }
 }
 

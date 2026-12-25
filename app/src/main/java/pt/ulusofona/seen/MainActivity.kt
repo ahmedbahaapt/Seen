@@ -42,13 +42,14 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import pt.ulusofona.seen.data.DemoData
 import pt.ulusofona.seen.model.DemoUser
-import pt.ulusofona.seen.ui.HomeScreen
+import pt.ulusofona.seen.model.toWatchStatus
+import pt.ulusofona.seen.ui.screens.HomeScreen
 import pt.ulusofona.seen.ui.ProfileScreen
 import pt.ulusofona.seen.ui.SearchScreen
 import pt.ulusofona.seen.ui.SeenViewModel
-import pt.ulusofona.seen.ui.WatchlistScreen
 import pt.ulusofona.seen.ui.screens.AuthScreen
 import pt.ulusofona.seen.ui.screens.DetailScreen
+import pt.ulusofona.seen.ui.screens.WatchlistScreen
 import pt.ulusofona.seen.ui.theme.SeenBackground
 import pt.ulusofona.seen.ui.theme.SeenNavBarBackground
 import pt.ulusofona.seen.ui.theme.SeenPrimary
@@ -56,18 +57,13 @@ import pt.ulusofona.seen.ui.theme.SeenTextPrimary
 import pt.ulusofona.seen.ui.theme.SeenTextSecondary
 import pt.ulusofona.seen.ui.theme.SeenTheme
 
-/**
- * Representa um separador da barra de navegação inferior.
- */
+
 data class BottomNavItem(
     val route: String,
     val label: String,
     val icon: ImageVector
 )
 
-/**
- * Atividade principal da aplicação Seen.
- */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,15 +79,13 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/**
- * Composable raiz que configura o Scaffold, a barra de navegação inferior e as rotas da aplicação.
- */
 @Composable
 fun SeenApp(
     seenViewModel: SeenViewModel = viewModel()
 ) {
     val navController = rememberNavController()
     val authState by seenViewModel.authState.collectAsState()
+    val watchlist by seenViewModel.watchlist.collectAsState()
     val searchState by seenViewModel.searchState.collectAsState()
     val detailState by seenViewModel.detailState.collectAsState()
     val demoPosters by seenViewModel.demoPosters.collectAsState()
@@ -123,7 +117,6 @@ fun SeenApp(
     Scaffold(
         containerColor = SeenBackground,
         bottomBar = {
-            // A barra inferior só aparece após entrar na aplicação principal
             if (currentRoute in bottomRoutes) {
                 NavigationBar(
                     containerColor = SeenNavBarBackground
@@ -183,7 +176,7 @@ fun SeenApp(
             composable("inicio") {
                 HomeScreen(
                     user = activeUser,
-                    demoPosters = demoPosters,
+                    watchlist = watchlist,
                     onItemClick = { imdbId ->
                         navController.navigate("detalhes/$imdbId")
                     },
@@ -205,10 +198,12 @@ fun SeenApp(
             }
             composable("lista") {
                 WatchlistScreen(
-                    demoPosters = demoPosters,
+                    watchlist = watchlist,
                     onItemClick = { imdbId ->
                         navController.navigate("detalhes/$imdbId")
                     },
+                    onUpdateWatchStatus = seenViewModel::updateWatchStatus,
+                    onRemoveFromWatchlist = seenViewModel::removeFromWatchlist,
                     onNavigateToProfile = { navigateToMainTab(navController, "perfil") }
                 )
             }
@@ -229,10 +224,15 @@ fun SeenApp(
                 arguments = listOf(navArgument("imdbId") { type = NavType.StringType })
             ) { backStackEntry ->
                 val imdbId = backStackEntry.arguments?.getString("imdbId").orEmpty()
+                val currentWatchStatus = watchlist.find { it.imdbId == imdbId }?.toWatchStatus()
                 DetailScreen(
                     imdbId = imdbId,
                     detailState = detailState,
+                    currentWatchStatus = currentWatchStatus,
                     onLoadDetails = seenViewModel::loadDetails,
+                    onAddToWatchlist = seenViewModel::addToWatchlist,
+                    onUpdateWatchStatus = seenViewModel::updateWatchStatus,
+                    onRemoveFromWatchlist = seenViewModel::removeFromWatchlist,
                     onBackClick = { navController.popBackStack() }
                 )
             }
@@ -240,9 +240,6 @@ fun SeenApp(
     }
 }
 
-/**
- * Navega entre os separadores principais preservando o estado de cada ecrã.
- */
 private fun navigateToMainTab(navController: NavHostController, route: String) {
     navController.navigate(route) {
         popUpTo("inicio") {

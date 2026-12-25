@@ -2,8 +2,8 @@
  * Projeto: Seen
  * Unidade Curricular: Programação para Dispositivos Móveis
  * Autores:
- * - José Pedro Moreira - a22406337
- * - Ahmed Al-Majmaie - a22407520
+ *  - José Pedro Moreira - a22406337
+ *  - Ahmed Al-Majmaie - a22407520
  * Universidade Lusófona - Engenharia Informática
  */
 package pt.ulusofona.seen.ui
@@ -15,18 +15,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import pt.ulusofona.seen.data.AuthRepository
 import pt.ulusofona.seen.data.DemoData
 import pt.ulusofona.seen.data.OmdbRepository
-import pt.ulusofona.seen.data.AuthRepository
+import pt.ulusofona.seen.data.WatchlistRepository
 import pt.ulusofona.seen.model.MediaDetail
 import pt.ulusofona.seen.model.MediaSearchItem
 import pt.ulusofona.seen.model.SearchFilter
+import pt.ulusofona.seen.model.WatchStatus
+import pt.ulusofona.seen.model.WatchlistItem
+import pt.ulusofona.seen.model.toWatchlistItem
 
-/**
- * Estado da interface do ecrã de Pesquisa.
- */
 data class SearchUiState(
     val query: String = "",
     val selectedFilter: SearchFilter = SearchFilter.ALL,
@@ -36,18 +38,12 @@ data class SearchUiState(
     val hasSearched: Boolean = false
 )
 
-/**
- * Estado da interface do ecrã de Detalhes.
- */
 data class DetailUiState(
     val isLoading: Boolean = false,
     val detail: MediaDetail? = null,
     val errorMessage: String? = null
 )
 
-/**
- * Estado da interface de Autenticação e sessão atual do utilizador.
- */
 data class AuthUiState(
     val isLoading: Boolean = false,
     val isAuthenticated: Boolean = false,
@@ -56,13 +52,10 @@ data class AuthUiState(
     val errorMessage: String? = null
 )
 
-/**
- * ViewModel principal responsável por coordenar os pedidos à OMDb API
- * e gerir o estado de Pesquisa, Detalhes e posters dos itens de demonstração.
- */
 class SeenViewModel(
     private val repository: OmdbRepository = OmdbRepository(),
-    private val authRepository: AuthRepository = AuthRepository()
+    private val authRepository: AuthRepository = AuthRepository(),
+    private val watchlistRepository: WatchlistRepository = WatchlistRepository()
 ) : ViewModel() {
 
     private val _authState = MutableStateFlow(
@@ -74,18 +67,29 @@ class SeenViewModel(
     )
     val authState: StateFlow<AuthUiState> = _authState.asStateFlow()
 
+    private val _watchlist = MutableStateFlow<List<WatchlistItem>>(emptyList())
+    val watchlist: StateFlow<List<WatchlistItem>> = _watchlist.asStateFlow()
+
     private val _searchState = MutableStateFlow(SearchUiState())
     val searchState: StateFlow<SearchUiState> = _searchState.asStateFlow()
 
     private val _detailState = MutableStateFlow(DetailUiState())
     val detailState: StateFlow<DetailUiState> = _detailState.asStateFlow()
 
-    private val _demoPosters = MutableStateFlow<Map<String, String?>>(emptyMap())
-    val demoPosters: StateFlow<Map<String, String?>> = _demoPosters.asStateFlow()
+    private val _demoPosters = MutableStateFlow(emptyMap<String, String?>())
+    val demoPosters = _demoPosters.asStateFlow()
 
+    private var watchlistJob: Job? = null
     private var searchJob: Job? = null
     private var detailJob: Job? = null
     private var demoPostersLoaded = false
+
+    init {
+        loadDemoPostersIfPossible()
+        authRepository.currentUser?.uid?.let { uid ->
+            startObservingWatchlist(uid)
+        }
+    }
 
     fun clearAuthError() {
         _authState.update { it.copy(errorMessage = null) }
@@ -109,6 +113,7 @@ class SeenViewModel(
                         userEmail = user.email,
                         errorMessage = null
                     )
+                    startObservingWatchlist(user.uid)
                     onSuccess()
                 },
                 onFailure = { error ->
@@ -145,6 +150,7 @@ class SeenViewModel(
                         userEmail = user.email,
                         errorMessage = null
                     )
+                    startObservingWatchlist(user.uid)
                     onSuccess()
                 },
                 onFailure = { error ->
@@ -160,35 +166,55 @@ class SeenViewModel(
     }
 
     fun logout() {
+        watchlistJob?.cancel()
+        _watchlist.value = emptyList()
         authRepository.logout()
         _authState.value = AuthUiState(isAuthenticated = false)
     }
 
-    init {
-        loadDemoPostersIfPossible()
+    private fun startObservingWatchlist(uid: String) {
+        watchlistJob?.cancel()
+        watchlistJob = viewModelScope.launch {
+            watchlistRepository.observeWatchlist(uid)
+                .catch { _watchlist.value = emptyList() }
+                .collect { items ->
+                    _watchlist.value = items
+                }
+        }
     }
 
-    /**
-     * Atualiza o termo de pesquisa aplicando um pequeno atraso (debounce)
-     * para evitar pedidos HTTP excessivos enquanto o utilizador escreve.
-     */
+    fun addToWatchlist(detail: MediaDetail, status: WatchStatus = WatchStatus.WANT_TO_WATCH) {
+        val uid = authRepository.currentUser?.uid ?: return
+        viewModelScope.launch {
+            watchlistRepository.saveItem(uid, detail.toWatchlistItem(status))
+        }
+    }
+
+    fun updateWatchStatus(imdbId: String, status: WatchStatus) {
+        val uid = authRepository.currentUser?.uid ?: return
+        viewModelScope.launch {
+            watchlistRepository.updateStatus(uid, imdbId, status)
+        }
+    }
+
+    fun removeFromWatchlist(imdbId: String) {
+        val uid = authRepository.currentUser?.uid ?: return
+        viewModelScope.launch {
+            watchlistRepository.removeItem(uid, imdbId)
+        }
+    }
+
     fun onSearchQueryChange(newQuery: String) {
         _searchState.update { it.copy(query = newQuery, errorMessage = null) }
         scheduleSearch(immediate = false)
     }
 
-    /**
-     * Atualiza o filtro de tipo (Todos, Filmes, Séries) e repete a pesquisa se houver texto.
-     */
     fun onSearchFilterChange(newFilter: SearchFilter) {
         if (_searchState.value.selectedFilter == newFilter) return
         _searchState.update { it.copy(selectedFilter = newFilter, errorMessage = null) }
         scheduleSearch(immediate = true)
     }
 
-    /**
-     * Executa a pesquisa imediatamente (por exemplo ao premir pesquisar no teclado ou tentar novamente).
-     */
     fun submitSearch() {
         scheduleSearch(immediate = true)
     }
@@ -211,7 +237,6 @@ class SeenViewModel(
             return
         }
 
-        // Exige pelo menos 2 caracteres antes de enviar pedido automático para a OMDb
         if (!immediate && currentQuery.length < 2) {
             _searchState.update {
                 it.copy(
@@ -256,9 +281,6 @@ class SeenViewModel(
         }
     }
 
-    /**
-     * Carrega os detalhes completos de um filme ou série a partir do respetivo IMDb ID.
-     */
     fun loadDetails(imdbId: String) {
         detailJob?.cancel()
         detailJob = viewModelScope.launch {
@@ -283,10 +305,6 @@ class SeenViewModel(
         }
     }
 
-    /**
-     * Carrega uma única vez os posters reais dos itens de demonstração (Início e Lista)
-     * utilizando os respetivos IMDb IDs, caso exista chave configurada.
-     */
     private fun loadDemoPostersIfPossible() {
         if (demoPostersLoaded || !repository.hasApiKey()) return
         demoPostersLoaded = true
