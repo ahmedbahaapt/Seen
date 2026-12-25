@@ -2,8 +2,8 @@
  * Projeto: Seen
  * Unidade Curricular: Programação para Dispositivos Móveis
  * Autores:
- * - José Pedro Moreira - a22406337
- * - Ahmed Al-Majmaie - a22407520
+ *  - José Pedro Moreira - a22406337
+ *  - Ahmed Al-Majmaie - a22407520
  * Universidade Lusófona - Engenharia Informática
  */
 package pt.ulusofona.seen
@@ -29,9 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -43,6 +41,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import pt.ulusofona.seen.data.DemoData
+import pt.ulusofona.seen.model.DemoUser
 import pt.ulusofona.seen.ui.HomeScreen
 import pt.ulusofona.seen.ui.ProfileScreen
 import pt.ulusofona.seen.ui.SearchScreen
@@ -92,11 +91,23 @@ fun SeenApp(
     seenViewModel: SeenViewModel = viewModel()
 ) {
     val navController = rememberNavController()
-    // Estado temporário em memória apenas para demonstração (sem persistência)
-    var currentUser by remember { mutableStateOf(DemoData.defaultUser) }
+    val authState by seenViewModel.authState.collectAsState()
     val searchState by seenViewModel.searchState.collectAsState()
     val detailState by seenViewModel.detailState.collectAsState()
     val demoPosters by seenViewModel.demoPosters.collectAsState()
+
+    val startDestination = remember {
+        if (seenViewModel.authState.value.isAuthenticated) "inicio" else "auth"
+    }
+
+    val activeUser = if (authState.isAuthenticated) {
+        DemoUser(
+            name = authState.userName?.takeIf { it.isNotBlank() } ?: "Utilizador",
+            email = authState.userEmail.orEmpty()
+        )
+    } else {
+        DemoData.defaultUser
+    }
 
     val items = listOf(
         BottomNavItem("inicio", "Início", Icons.Default.Home),
@@ -138,13 +149,30 @@ fun SeenApp(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = "auth",
+            startDestination = startDestination,
             modifier = Modifier.padding(innerPadding)
         ) {
             composable("auth") {
                 AuthScreen(
-                    onEnterApp = { user ->
-                        currentUser = user
+                    authState = authState,
+                    onLogin = { email, password ->
+                        seenViewModel.login(email, password) {
+                            navController.navigate("inicio") {
+                                popUpTo("auth") { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                    onRegister = { name, email, password ->
+                        seenViewModel.register(name, email, password) {
+                            navController.navigate("inicio") {
+                                popUpTo("auth") { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                    onClearError = seenViewModel::clearAuthError,
+                    onEnterDemo = {
                         navController.navigate("inicio") {
                             popUpTo("auth") { inclusive = true }
                             launchSingleTop = true
@@ -154,7 +182,7 @@ fun SeenApp(
             }
             composable("inicio") {
                 HomeScreen(
-                    user = currentUser,
+                    user = activeUser,
                     demoPosters = demoPosters,
                     onItemClick = { imdbId ->
                         navController.navigate("detalhes/$imdbId")
@@ -186,9 +214,9 @@ fun SeenApp(
             }
             composable("perfil") {
                 ProfileScreen(
-                    user = currentUser,
+                    user = activeUser,
                     onLogout = {
-                        currentUser = DemoData.defaultUser
+                        seenViewModel.logout()
                         navController.navigate("auth") {
                             popUpTo(0) { inclusive = true }
                             launchSingleTop = true

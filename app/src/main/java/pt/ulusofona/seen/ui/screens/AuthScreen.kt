@@ -2,8 +2,8 @@
  * Projeto: Seen
  * Unidade Curricular: Programação para Dispositivos Móveis
  * Autores:
- * - José Pedro Moreira - a22406337
- * - Ahmed Al-Majmaie - a22407520
+ *  - José Pedro Moreira - a22406337
+ *  - Ahmed Al-Majmaie - a22407520
  * Universidade Lusófona - Engenharia Informática
  */
 package pt.ulusofona.seen.ui.screens
@@ -20,11 +20,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -43,12 +46,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pt.ulusofona.seen.data.DemoData
-import pt.ulusofona.seen.model.DemoUser
+import pt.ulusofona.seen.ui.AuthUiState
 import pt.ulusofona.seen.ui.theme.SeenAccent
 import pt.ulusofona.seen.ui.theme.SeenBackground
 import pt.ulusofona.seen.ui.theme.SeenBorderSubtle
@@ -63,12 +67,16 @@ private enum class AuthDialogMode {
 }
 
 /**
- * Ecrã inicial de autenticação baseado no mockup da Fase 1.
- * Permite entrar temporariamente na aplicação em modo de demonstração (sem Firebase).
+ * Ecrã inicial de autenticação com suporte para Firebase Authentication
+ * (Iniciar Sessão e Criar Conta) e entrada opcional em modo de demonstração.
  */
 @Composable
 fun AuthScreen(
-    onEnterApp: (DemoUser) -> Unit
+    authState: AuthUiState,
+    onLogin: (email: String, password: String) -> Unit,
+    onRegister: (name: String, email: String, password: String) -> Unit,
+    onClearError: () -> Unit,
+    onEnterDemo: () -> Unit
 ) {
     var dialogMode by remember { mutableStateOf<AuthDialogMode?>(null) }
 
@@ -130,14 +138,17 @@ fun AuthScreen(
                 )
             }
 
-            // Ações principais de autenticação e entrada temporária
+            // Ações principais de autenticação e entrada em modo demonstração
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Button(
-                    onClick = { dialogMode = AuthDialogMode.LOGIN },
+                    onClick = {
+                        onClearError()
+                        dialogMode = AuthDialogMode.LOGIN
+                    },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = SeenPrimary,
                         contentColor = SeenTextPrimary
@@ -155,7 +166,10 @@ fun AuthScreen(
                 }
 
                 OutlinedButton(
-                    onClick = { dialogMode = AuthDialogMode.REGISTER },
+                    onClick = {
+                        onClearError()
+                        dialogMode = AuthDialogMode.REGISTER
+                    },
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = SeenSurface,
                         contentColor = SeenTextPrimary
@@ -174,7 +188,7 @@ fun AuthScreen(
                 }
 
                 TextButton(
-                    onClick = { onEnterApp(DemoData.defaultUser) }
+                    onClick = onEnterDemo
                 ) {
                     Text(
                         text = "Entrar em modo demonstração",
@@ -186,15 +200,19 @@ fun AuthScreen(
         }
     }
 
-    // Diálogo simples de demonstração para Iniciar Sessão / Criar Conta
     dialogMode?.let { mode ->
-        DemoAuthDialog(
+        FirebaseAuthDialog(
             mode = mode,
-            onDismiss = { dialogMode = null },
-            onConfirm = { user ->
-                dialogMode = null
-                onEnterApp(user)
-            }
+            isLoading = authState.isLoading,
+            errorMessage = authState.errorMessage,
+            onDismiss = {
+                if (!authState.isLoading) {
+                    onClearError()
+                    dialogMode = null
+                }
+            },
+            onLogin = onLogin,
+            onRegister = onRegister
         )
     }
 }
@@ -235,14 +253,17 @@ private fun PosterBackdropMosaic(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun DemoAuthDialog(
+private fun FirebaseAuthDialog(
     mode: AuthDialogMode,
+    isLoading: Boolean,
+    errorMessage: String?,
     onDismiss: () -> Unit,
-    onConfirm: (DemoUser) -> Unit
+    onLogin: (String, String) -> Unit,
+    onRegister: (String, String, String) -> Unit
 ) {
-    var name by remember { mutableStateOf(DemoData.defaultUser.name) }
-    var email by remember { mutableStateOf(DemoData.defaultUser.email) }
-    var password by remember { mutableStateOf("••••••••") }
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = SeenAccent,
@@ -266,18 +287,13 @@ private fun DemoAuthDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Modo temporário de demonstração (sem ligação ao Firebase nesta fase).",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = SeenTextSecondary
-                )
-
                 if (mode == AuthDialogMode.REGISTER) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
                         label = { Text("Nome") },
                         singleLine = true,
+                        enabled = !isLoading,
                         colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -288,6 +304,8 @@ private fun DemoAuthDialog(
                     onValueChange = { email = it },
                     label = { Text("Email") },
                     singleLine = true,
+                    enabled = !isLoading,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -297,29 +315,53 @@ private fun DemoAuthDialog(
                     onValueChange = { password = it },
                     label = { Text("Palavra-passe") },
                     singleLine = true,
+                    enabled = !isLoading,
                     visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    val finalName = name.trim().ifEmpty { DemoData.defaultUser.name }
-                    val finalEmail = email.trim().ifEmpty { DemoData.defaultUser.email }
-                    onConfirm(DemoUser(name = finalName, email = finalEmail))
+                    if (mode == AuthDialogMode.LOGIN) {
+                        onLogin(email, password)
+                    } else {
+                        onRegister(name, email, password)
+                    }
                 },
+                enabled = !isLoading,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = SeenPrimary,
                     contentColor = SeenTextPrimary
                 )
             ) {
-                Text("Entrar")
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        color = SeenTextPrimary,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp)
+                    )
+                } else {
+                    Text(if (mode == AuthDialogMode.LOGIN) "Entrar" else "Criar Conta")
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isLoading
+            ) {
                 Text("Cancelar", color = SeenTextSecondary)
             }
         }

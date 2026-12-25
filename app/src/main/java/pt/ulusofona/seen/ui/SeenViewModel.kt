@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pt.ulusofona.seen.data.DemoData
 import pt.ulusofona.seen.data.OmdbRepository
+import pt.ulusofona.seen.data.AuthRepository
 import pt.ulusofona.seen.model.MediaDetail
 import pt.ulusofona.seen.model.MediaSearchItem
 import pt.ulusofona.seen.model.SearchFilter
@@ -45,12 +46,33 @@ data class DetailUiState(
 )
 
 /**
+ * Estado da interface de Autenticação e sessão atual do utilizador.
+ */
+data class AuthUiState(
+    val isLoading: Boolean = false,
+    val isAuthenticated: Boolean = false,
+    val userName: String? = null,
+    val userEmail: String? = null,
+    val errorMessage: String? = null
+)
+
+/**
  * ViewModel principal responsável por coordenar os pedidos à OMDb API
  * e gerir o estado de Pesquisa, Detalhes e posters dos itens de demonstração.
  */
 class SeenViewModel(
-    private val repository: OmdbRepository = OmdbRepository()
+    private val repository: OmdbRepository = OmdbRepository(),
+    private val authRepository: AuthRepository = AuthRepository()
 ) : ViewModel() {
+
+    private val _authState = MutableStateFlow(
+        AuthUiState(
+            isAuthenticated = authRepository.isLoggedIn(),
+            userName = authRepository.currentUser?.displayName,
+            userEmail = authRepository.currentUser?.email
+        )
+    )
+    val authState: StateFlow<AuthUiState> = _authState.asStateFlow()
 
     private val _searchState = MutableStateFlow(SearchUiState())
     val searchState: StateFlow<SearchUiState> = _searchState.asStateFlow()
@@ -64,6 +86,83 @@ class SeenViewModel(
     private var searchJob: Job? = null
     private var detailJob: Job? = null
     private var demoPostersLoaded = false
+
+    fun clearAuthError() {
+        _authState.update { it.copy(errorMessage = null) }
+    }
+
+    fun login(email: String, password: String, onSuccess: () -> Unit = {}) {
+        if (email.isBlank() || password.isBlank()) {
+            _authState.update { it.copy(errorMessage = "Preenche o email e a palavra-passe.") }
+            return
+        }
+
+        viewModelScope.launch {
+            _authState.update { it.copy(isLoading = true, errorMessage = null) }
+            val result = authRepository.login(email, password)
+            result.fold(
+                onSuccess = { user ->
+                    _authState.value = AuthUiState(
+                        isLoading = false,
+                        isAuthenticated = true,
+                        userName = user.displayName,
+                        userEmail = user.email,
+                        errorMessage = null
+                    )
+                    onSuccess()
+                },
+                onFailure = { error ->
+                    _authState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = error.localizedMessage ?: "Erro ao iniciar sessão."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun register(name: String, email: String, password: String, onSuccess: () -> Unit = {}) {
+        if (name.isBlank() || email.isBlank() || password.isBlank()) {
+            _authState.update { it.copy(errorMessage = "Preenche todos os campos.") }
+            return
+        }
+        if (password.length < 6) {
+            _authState.update { it.copy(errorMessage = "A palavra-passe deve ter pelo menos 6 caracteres.") }
+            return
+        }
+
+        viewModelScope.launch {
+            _authState.update { it.copy(isLoading = true, errorMessage = null) }
+            val result = authRepository.register(name, email, password)
+            result.fold(
+                onSuccess = { user ->
+                    _authState.value = AuthUiState(
+                        isLoading = false,
+                        isAuthenticated = true,
+                        userName = name.trim(),
+                        userEmail = user.email,
+                        errorMessage = null
+                    )
+                    onSuccess()
+                },
+                onFailure = { error ->
+                    _authState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = error.localizedMessage ?: "Erro ao criar conta."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun logout() {
+        authRepository.logout()
+        _authState.value = AuthUiState(isAuthenticated = false)
+    }
 
     init {
         loadDemoPostersIfPossible()
