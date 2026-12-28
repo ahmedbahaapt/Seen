@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import pt.ulusofona.seen.data.DemoData
 import pt.ulusofona.seen.model.DemoUser
 import pt.ulusofona.seen.ui.ProfileUiState
+import pt.ulusofona.seen.ui.components.SeenLogo
 import pt.ulusofona.seen.ui.theme.SeenAccent
 import pt.ulusofona.seen.ui.theme.SeenBackground
 import pt.ulusofona.seen.ui.theme.SeenBorderSubtle
@@ -456,16 +457,24 @@ private fun AboutSeenDialog(onDismiss: () -> Unit) {
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Seen",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = SeenTextPrimary
-                )
-                Text(
-                    text = "Aplicação móvel para gestão de uma watchlist de filmes e séries.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = SeenTextSecondary
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    SeenLogo(modifier = Modifier.size(44.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Seen",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = SeenTextPrimary
+                        )
+                        Text(
+                            text = "Aplicação móvel para gestão de uma watchlist de filmes e séries.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SeenTextSecondary
+                        )
+                    }
+                }
 
                 HorizontalDivider(color = SeenBorderSubtle, thickness = 1.dp)
 

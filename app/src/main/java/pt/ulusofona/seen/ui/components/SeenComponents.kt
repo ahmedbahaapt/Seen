@@ -9,6 +9,7 @@
 package pt.ulusofona.seen.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,11 +44,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import pt.ulusofona.seen.R
 import pt.ulusofona.seen.model.MediaItem
 import pt.ulusofona.seen.ui.theme.SeenAccent
 import pt.ulusofona.seen.ui.theme.SeenBackground
@@ -56,6 +59,21 @@ import pt.ulusofona.seen.ui.theme.SeenPrimary
 import pt.ulusofona.seen.ui.theme.SeenSurface
 import pt.ulusofona.seen.ui.theme.SeenTextPrimary
 import pt.ulusofona.seen.ui.theme.SeenTextSecondary
+
+/**
+ * Logótipo vetorial da aplicação Seen (olho estilizado com símbolo Play central).
+ */
+@Composable
+fun SeenLogo(
+    modifier: Modifier = Modifier,
+    contentDescription: String? = "Logótipo da Seen"
+) {
+    Image(
+        painter = painterResource(id = R.drawable.ic_seen_logo),
+        contentDescription = contentDescription,
+        modifier = modifier
+    )
+}
 
 /**
  * Cabeçalho superior padrão da aplicação com o logótipo "Seen" e atalho para o Perfil.
@@ -72,15 +90,24 @@ fun SeenTopBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = "Seen",
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontSize = 26.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.5).sp
-            ),
-            color = SeenTextPrimary
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SeenLogo(
+                modifier = Modifier.size(28.dp),
+                contentDescription = null
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Seen",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.5).sp
+                ),
+                color = SeenTextPrimary
+            )
+        }
     }
 }
 
