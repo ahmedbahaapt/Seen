@@ -85,6 +85,7 @@ fun SeenApp(
 ) {
     val navController = rememberNavController()
     val authState by seenViewModel.authState.collectAsState()
+    val profileState by seenViewModel.profileState.collectAsState()
     val watchlist by seenViewModel.watchlist.collectAsState()
     val searchState by seenViewModel.searchState.collectAsState()
     val detailState by seenViewModel.detailState.collectAsState()
@@ -211,6 +212,10 @@ fun SeenApp(
             composable("perfil") {
                 ProfileScreen(
                     user = activeUser,
+                    isAuthenticated = authState.isAuthenticated,
+                    profileState = profileState,
+                    onUpdateName = seenViewModel::updateProfileName,
+                    onClearProfileMessages = seenViewModel::clearProfileMessages,
                     onLogout = {
                         seenViewModel.logout()
                         navController.navigate("auth") {
