@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Projeto: Seen
+  Unidade Curricular: Programação para Dispositivos Móveis
+  Autores:
+  - José Pedro Moreira - a22406337
+  - Ahmed Al-Majmaie - a22407520
+  Universidade Lusófona - Engenharia Informática
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Curva superior do olho estilizado -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M4,24 C11,9 37,9 44,24"
+        android:strokeWidth="3.2"
+        android:strokeColor="#75A9CF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Curva inferior simétrica do olho -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M4,24 C11,39 37,39 44,24"
+        android:strokeWidth="3.2"
+        android:strokeColor="#75A9CF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Símbolo Play central a substituir a pupila -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M20,17 L32,24 L20,31 Z"
+        android:strokeWidth="1.2"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+</vector>

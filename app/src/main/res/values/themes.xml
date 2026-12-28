@@ -10,6 +10,6 @@
 <resources>
 
     <style name="Theme.Seen" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0D151F</item>
+        <item name="android:windowBackground">@drawable/splash_background</item>
     </style>
 </resources>

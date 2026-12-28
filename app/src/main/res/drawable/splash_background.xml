@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Projeto: Seen
+  Unidade Curricular: Programação para Dispositivos Móveis
+  Autores:
+  - José Pedro Moreira - a22406337
+  - Ahmed Al-Majmaie - a22407520
+  Universidade Lusófona - Engenharia Informática
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/seen_background" />
+    <item
+        android:width="120dp"
+        android:height="120dp"
+        android:drawable="@drawable/ic_seen_logo"
+        android:gravity="center" />
+</layer-list>

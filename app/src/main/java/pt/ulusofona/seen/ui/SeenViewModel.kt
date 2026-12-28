@@ -52,6 +52,15 @@ data class AuthUiState(
     val errorMessage: String? = null
 )
 
+/**
+ * Estado da interface para a edição de perfil do utilizador.
+ */
+data class ProfileUiState(
+    val isSaving: Boolean = false,
+    val errorMessage: String? = null,
+    val successMessage: String? = null
+)
+
 class SeenViewModel(
     private val repository: OmdbRepository = OmdbRepository(),
     private val authRepository: AuthRepository = AuthRepository(),
@@ -66,6 +75,9 @@ class SeenViewModel(
         )
     )
     val authState: StateFlow<AuthUiState> = _authState.asStateFlow()
+
+    private val _profileState = MutableStateFlow(ProfileUiState())
+    val profileState: StateFlow<ProfileUiState> = _profileState.asStateFlow()
 
     private val _watchlist = MutableStateFlow<List<WatchlistItem>>(emptyList())
     val watchlist: StateFlow<List<WatchlistItem>> = _watchlist.asStateFlow()
@@ -88,6 +100,7 @@ class SeenViewModel(
         loadDemoPostersIfPossible()
         authRepository.currentUser?.uid?.let { uid ->
             startObservingWatchlist(uid)
+            refreshUserName(uid)
         }
     }
 
@@ -114,6 +127,7 @@ class SeenViewModel(
                         errorMessage = null
                     )
                     startObservingWatchlist(user.uid)
+                    refreshUserName(user.uid)
                     onSuccess()
                 },
                 onFailure = { error ->
@@ -151,6 +165,7 @@ class SeenViewModel(
                         errorMessage = null
                     )
                     startObservingWatchlist(user.uid)
+                    refreshUserName(user.uid)
                     onSuccess()
                 },
                 onFailure = { error ->
@@ -165,9 +180,77 @@ class SeenViewModel(
         }
     }
 
+    /**
+     * Atualiza o nome do utilizador autenticado no Firebase e sincroniza o estado da UI.
+     */
+    fun updateProfileName(newName: String, onSuccess: () -> Unit = {}) {
+        val cleanName = newName.trim()
+        if (cleanName.isEmpty()) {
+            _profileState.update {
+                it.copy(errorMessage = "O nome não pode estar vazio.", successMessage = null)
+            }
+            return
+        }
+        if (!_authState.value.isAuthenticated) {
+            _profileState.update {
+                it.copy(
+                    errorMessage = "Inicia sessão com uma conta para guardar alterações no perfil.",
+                    successMessage = null
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _profileState.value = ProfileUiState(isSaving = true)
+            val result = authRepository.updateUserName(cleanName)
+            result.fold(
+                onSuccess = { savedName ->
+                    _authState.update { it.copy(userName = savedName) }
+                    _profileState.value = ProfileUiState(
+                        isSaving = false,
+                        errorMessage = null,
+                        successMessage = "Nome atualizado com sucesso."
+                    )
+                    onSuccess()
+                },
+                onFailure = { error ->
+                    _profileState.value = ProfileUiState(
+                        isSaving = false,
+                        errorMessage = error.localizedMessage ?: "Erro ao atualizar o nome do utilizador.",
+                        successMessage = null
+                    )
+                }
+            )
+        }
+    }
+
+    /**
+     * Limpa as mensagens de erro ou sucesso associadas à edição de perfil.
+     */
+    fun clearProfileMessages() {
+        _profileState.update { it.copy(errorMessage = null, successMessage = null) }
+    }
+
+    private fun refreshUserName(uid: String) {
+        viewModelScope.launch {
+            val storedName = authRepository.getUserName(uid)
+            if (!storedName.isNullOrBlank()) {
+                _authState.update { current ->
+                    if (current.isAuthenticated) current.copy(userName = storedName) else current
+                }
+            }
+        }
+    }
+
+    /**
+     * Termina a sessão Firebase e limpa os dados do utilizador anterior em memória,
+     * preservando os registos guardados no Firestore.
+     */
     fun logout() {
         watchlistJob?.cancel()
         _watchlist.value = emptyList()
+        _profileState.value = ProfileUiState()
         authRepository.logout()
         _authState.value = AuthUiState(isAuthenticated = false)
     }

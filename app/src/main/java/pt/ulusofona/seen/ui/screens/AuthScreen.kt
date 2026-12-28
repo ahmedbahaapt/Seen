@@ -12,18 +12,22 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -53,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pt.ulusofona.seen.data.DemoData
 import pt.ulusofona.seen.ui.AuthUiState
+import pt.ulusofona.seen.ui.components.SeenLogo
 import pt.ulusofona.seen.ui.theme.SeenAccent
 import pt.ulusofona.seen.ui.theme.SeenBackground
 import pt.ulusofona.seen.ui.theme.SeenBorderSubtle
@@ -107,36 +112,46 @@ fun AuthScreen(
                 )
         )
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Identidade central: título e subtítulo do mockup
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = maxHeight)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = "Seen",
-                    color = SeenTextPrimary,
-                    fontSize = 48.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-1).sp
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "Os teus filmes e séries, num só lugar.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = SeenTextSecondary,
-                    textAlign = TextAlign.Center
-                )
-            }
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Identidade central: logótipo, título e subtítulo do mockup
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    SeenLogo(modifier = Modifier.size(84.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Seen",
+                        color = SeenTextPrimary,
+                        fontSize = 48.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-1).sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Os teus filmes e séries, num só lugar.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = SeenTextSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
 
             // Ações principais de autenticação e entrada em modo demonstração
             Column(
@@ -197,6 +212,7 @@ fun AuthScreen(
                     )
                 }
             }
+        }
         }
     }
 

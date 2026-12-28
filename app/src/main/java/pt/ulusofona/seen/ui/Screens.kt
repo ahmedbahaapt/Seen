@@ -41,10 +41,18 @@ fun SearchScreen(
 @Composable
 fun ProfileScreen(
     user: DemoUser = DemoData.defaultUser,
+    isAuthenticated: Boolean = false,
+    profileState: ProfileUiState = ProfileUiState(),
+    onUpdateName: (String, () -> Unit) -> Unit = { _, _ -> },
+    onClearProfileMessages: () -> Unit = {},
     onLogout: () -> Unit = {}
 ) {
     pt.ulusofona.seen.ui.screens.ProfileScreen(
         user = user,
+        isAuthenticated = isAuthenticated,
+        profileState = profileState,
+        onUpdateName = onUpdateName,
+        onClearProfileMessages = onClearProfileMessages,
         onLogout = onLogout
     )
 }

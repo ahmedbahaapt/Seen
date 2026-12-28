@@ -27,15 +27,15 @@ Seen provides a clean, minimalist experience for movie and series enthusiasts to
 - **UI Framework:** Jetpack Compose (Material Design 3)
 - **Navigation:** Jetpack Navigation Compose
 - **Networking & Images:** Retrofit 2, Gson & Coil (OMDb API)
-- **Backend & Database:** Firebase Authentication & Cloud Firestore *(Phase 3)*
+- **Backend & Database:** Firebase Authentication & Cloud Firestore
 - **Build System:** Gradle (Kotlin DSL)
 
 ## Project Structure
 
 ```text
 app/src/main/java/pt/ulusofona/seen/
-├── data/          # Demo data & OMDb repository with in-memory cache
-├── model/         # Data models (OMDb responses, MediaDetail, Demo models)
+├── data/          # Auth, Watchlist (Firestore), OMDb repositories & demo data
+├── model/         # Data models (OMDb responses, WatchlistItem, MediaDetail)
 ├── network/       # Retrofit client and OMDb API service definitions
 ├── ui/            # Jetpack Compose screens, components, ViewModel, and theme
 │   ├── components/# Reusable UI components (Top bar, posters, filters)
@@ -75,7 +75,7 @@ app/src/main/java/pt/ulusofona/seen/
 - [x] Base navigation & Bottom Navigation Bar (4 core screens)
 - [x] Dark theme & custom UI styling
 - [x] OMDb API integration (Search & Title Details)
-- [ ] Firebase Authentication & Firestore Watchlist sync
-- [ ] Viewing statistics & Profile dashboard
+- [x] Firebase Authentication & Firestore Watchlist sync
+- [x] Viewing statistics & Profile management (Edit name, Help, About, Logout)
 
 
